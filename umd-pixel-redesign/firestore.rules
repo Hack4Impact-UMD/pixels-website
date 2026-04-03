@@ -1,0 +1,51 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null && request.auth.token.isAdmin == true;
+    }
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+      allow update: if isAdmin() || (isOwner(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['firstName', 'lastName']));
+    }
+
+    match /events/{eventId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+
+      match /excused_absences/{absenceId} {
+        allow read: if isAdmin() || (request.auth != null && resource.data.userId == request.auth.uid);
+        allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+        allow update: if isAdmin();
+        allow delete: if isAdmin() || (request.auth != null && resource.data.userId == request.auth.uid);
+      }
+    }
+
+    match /activities/{activityId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    match /semesters/{semesterId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    match /settings/{document=**} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    match /{path=**}/excused_absences/{absenceId} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.userId == request.auth.uid);
+    }
+  }
+}
